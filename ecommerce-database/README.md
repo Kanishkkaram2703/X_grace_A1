@@ -1,4 +1,4 @@
-# Ecommerce Database – MySQL
+# E-commerce Database – MySQL
 
 ## Overview
 This repository contains the complete MySQL database design and management scripts
@@ -24,17 +24,22 @@ ecommerce_db
 - Design: Relational Database Model (RDBMS)
 
 ---
-
+```
 ## Folder Structure
 ecommerce-database/
 │
-├── schema/ → All table creation scripts
-├── data/ → Dummy / sample data
-├── testing/ → Testing & join verification queries
-└── README.md → Database documentation
-
-markdown
-Copy code
+├── schema/
+│   └── All table creation scripts
+│
+├── data/
+│   └── Dummy / sample data
+│
+├── testing/
+│   └── Testing & join verification queries
+│
+└── README.md
+    └── Database documentation
+```
 
 ---
 
@@ -108,7 +113,9 @@ All relationships are enforced using **foreign key constraints**.
 ```sql
 CREATE DATABASE ecommerce_db;
 USE ecommerce_db;
-Step 2: Run Schema Files (Order Matters)
+```
+
+### Step 2: Run Schema Files (Order Matters)
 Execute files from schema/ folder in this order:
 
 users.sql
@@ -130,9 +137,9 @@ order_items.sql
 payments.sql
 
 Step 3: Insert Dummy Data
-sql
-C
+```sql
 SOURCE data/dummyentry.sql;
+```
 
 Testing
 Join queries and validation scripts are available in testing/
@@ -161,7 +168,7 @@ Designed for easy integration with frameworks like Spring Boot / Node.js
 
 Supports REST API–based architecture
 
-No ORM assumptions hard-coded at DB level
+No ORM assumptions hard-coded at the DB level
 
 Author
-Database designed and implemented by the project database architect Kanishk Karam and Sejal Singh.
+Database designed and implemented by the project database architect, Kanishk Karam, and Sejal Singh.
