@@ -24,8 +24,9 @@ ecommerce_db
 - Design: Relational Database Model (RDBMS)
 
 ---
-```
+
 ## Folder Structure
+```
 ecommerce-database/
 │
 ├── schema/
