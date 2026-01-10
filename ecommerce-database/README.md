@@ -26,6 +26,7 @@ ecommerce_db
 ---
 
 ## Folder Structure
+
 ```
 ecommerce-database/
 │
