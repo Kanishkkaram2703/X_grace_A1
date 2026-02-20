@@ -7,11 +7,13 @@ import com.xgrace.ecommerce.repository.UserRepository;
 import com.xgrace.ecommerce.service.OrderService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * REST Controller for Order operations.
@@ -49,6 +51,16 @@ public class OrderController {
     }
 
     /**
+     * Get all orders for admin.
+     */
+    @GetMapping("/admin/all")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<ApiResponse<List<OrderResponse>>> getAllOrdersAdmin() {
+        List<OrderResponse> orders = orderService.getAllOrders();
+        return ResponseEntity.ok(ApiResponse.success("All orders retrieved", orders));
+    }
+
+    /**
      * Checkout - create order from cart.
      */
     @PostMapping("/checkout")
@@ -67,6 +79,19 @@ public class OrderController {
         Long userId = getCurrentUserId();
         OrderResponse order = orderService.cancelOrder(userId, orderId);
         return ResponseEntity.ok(ApiResponse.success("Order cancelled", order));
+    }
+
+    /**
+     * Update order status (admin).
+     */
+    @PutMapping("/{orderId}/status")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<ApiResponse<OrderResponse>> updateOrderStatus(
+            @PathVariable Long orderId,
+            @RequestBody Map<String, String> payload) {
+        String status = payload.get("status");
+        OrderResponse order = orderService.updateOrderStatus(orderId, status);
+        return ResponseEntity.ok(ApiResponse.success("Order status updated", order));
     }
 
     /**

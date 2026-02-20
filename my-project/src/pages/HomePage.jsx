@@ -1,8 +1,9 @@
-import { useState, useEffect } from 'react'
-import { Link } from 'react-router-dom'
+import { useState, useEffect, useRef } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import Header from '../components/Header'
 import ProductCard from '../components/ProductCard'
 import Footer from '../components/Footer'
+import ScrollReveal from '../components/ScrollReveal'
 
 const API_BASE = 'http://localhost:8080/api'
 
@@ -18,21 +19,43 @@ const DEMO_PRODUCTS = [
     { id: 8, name: 'Marshall Major V', price: 12999, description: 'Iconic rock-inspired on-ear with 100hr battery', rating: 4.5, reviewCount: 284 },
 ]
 
+const SHOWCASE_IMAGES = {
+    heroMain: 'https://m.media-amazon.com/images/I/61vJtKbE+GL._SL1500_.jpg',
+    thumbnails: [
+        'https://m.media-amazon.com/images/I/61vJtKbE+GL._SL1500_.jpg',
+        'https://m.media-amazon.com/images/I/71o8Q5XJS5L._SL1500_.jpg',
+        'https://m.media-amazon.com/images/I/51Iq0phFEeL._SL1500_.jpg',
+    ],
+    collageOne: 'https://m.media-amazon.com/images/I/61SUj2aKoEL._SL1500_.jpg',
+    collageTwo: 'https://m.media-amazon.com/images/I/71VBHhUYKQL._SL1500_.jpg',
+    process: [
+        'https://m.media-amazon.com/images/I/51L2GVR-ChL._SL1500_.jpg',
+        'https://m.media-amazon.com/images/I/51sXvXNej9L._SL1500_.jpg',
+        'https://m.media-amazon.com/images/I/71fC3LK57KL._SL1500_.jpg',
+    ],
+    stats: 'https://m.media-amazon.com/images/I/71DQhQTN2ML._SL1500_.jpg',
+    device: [
+        'https://m.media-amazon.com/images/I/61vJtKbE+GL._SL1500_.jpg',
+        'https://m.media-amazon.com/images/I/51HZhkwBfML._SL1500_.jpg',
+        'https://m.media-amazon.com/images/I/71C+Vop-fjL._SL1500_.jpg',
+    ],
+}
+
 const processSteps = [
     {
         title: 'DISCOVER',
         description: 'Browse our curated collection of premium audio devices. Find the perfect sound companion for your lifestyle.',
-        image: '/images/headphone4.png',
+        image: SHOWCASE_IMAGES.process[0],
     },
     {
         title: 'EXPERIENCE',
         description: 'Read detailed specifications, reviews, and comparisons. Make informed decisions with expert guidance.',
-        image: '/images/headphone2.png',
+        image: SHOWCASE_IMAGES.process[1],
     },
     {
         title: 'ENJOY',
         description: 'Get fast delivery with secure packaging. Experience world-class audio quality delivered to your doorstep.',
-        image: '/images/headphone5.png',
+        image: SHOWCASE_IMAGES.process[2],
     },
 ]
 
@@ -44,11 +67,23 @@ const services = [
 ]
 
 export default function HomePage() {
+    const navigate = useNavigate()
     const [products, setProducts] = useState([])
     const [loading, setLoading] = useState(true)
+    const [cartFeedback, setCartFeedback] = useState(null)
+    const [addingProductId, setAddingProductId] = useState(null)
+    const noticeTimerRef = useRef(null)
 
     useEffect(() => {
         fetchData()
+    }, [])
+
+    useEffect(() => {
+        return () => {
+            if (noticeTimerRef.current) {
+                clearTimeout(noticeTimerRef.current)
+            }
+        }
     }, [])
 
     const fetchData = async () => {
@@ -68,16 +103,71 @@ export default function HomePage() {
         }
     }
 
-    const handleAddToCart = (product) => {
-        console.log('Add to cart:', product)
+    const showCartFeedback = (message, type = 'success') => {
+        setCartFeedback({ message, type })
+        if (noticeTimerRef.current) {
+            clearTimeout(noticeTimerRef.current)
+        }
+        noticeTimerRef.current = setTimeout(() => {
+            setCartFeedback(null)
+        }, 2800)
+    }
+
+    const handleAddToCart = async (product) => {
+        const token = localStorage.getItem('token')
+        if (!token) {
+            showCartFeedback('Please login first to add products to your cart.', 'error')
+            setTimeout(() => navigate('/login'), 650)
+            return
+        }
+
+        const productId = product.productId || product.id
+        if (!productId) {
+            showCartFeedback('Product information is incomplete. Please refresh and try again.', 'error')
+            return
+        }
+        if (addingProductId === productId) {
+            return
+        }
+
+        setAddingProductId(productId)
+        try {
+            const response = await fetch(`${API_BASE}/cart/items`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${token}`,
+                },
+                body: JSON.stringify({ productId, quantity: 1 }),
+            })
+            const data = await response.json()
+
+            if (data.success) {
+                showCartFeedback(`${product.name} added to cart.`)
+            } else {
+                showCartFeedback(data.message || 'Unable to add this product to cart right now.', 'error')
+            }
+        } catch {
+            showCartFeedback('Unable to connect to server. Please ensure backend is running.', 'error')
+        } finally {
+            setAddingProductId(null)
+        }
     }
 
     return (
-        <div style={{ backgroundColor: '#FFFFFF', minHeight: '100vh' }}>
+        <div className="home-page" style={{ backgroundColor: '#FFFFFF', minHeight: '100vh' }}>
             <Header />
 
+            {cartFeedback && (
+                <div className={`home-toast ${cartFeedback.type === 'error' ? 'home-toast-error' : ''}`}>
+                    {cartFeedback.message}
+                </div>
+            )}
+
             {/* ========== HERO SECTION ========== */}
-            <section
+            <ScrollReveal
+                as="section"
+                className="home-hero"
                 style={{
                     maxWidth: '1200px',
                     margin: '0 auto',
@@ -93,11 +183,7 @@ export default function HomePage() {
                 <div>
                     {/* Small product thumbnails */}
                     <div style={{ display: 'flex', gap: '8px', marginBottom: '24px' }}>
-                        {[
-                            '/images/headphone1.png',
-                            '/images/headphone2.png',
-                            '/images/headphone3.png',
-                        ].map((src, i) => (
+                        {SHOWCASE_IMAGES.thumbnails.map((src, i) => (
                             <div
                                 key={i}
                                 style={{
@@ -186,10 +272,11 @@ export default function HomePage() {
                 </div>
 
                 {/* Right: Hero Product Image */}
-                <div style={{ position: 'relative', display: 'flex', justifyContent: 'center' }}>
+                <div className="home-hero-visual" style={{ position: 'relative', display: 'flex', justifyContent: 'center' }}>
                     <img
-                        src="/images/headphone1.png"
+                        src={SHOWCASE_IMAGES.heroMain}
                         alt="Premium Headphones"
+                        className="home-hero-image"
                         style={{
                             width: '100%',
                             maxWidth: '480px',
@@ -200,6 +287,7 @@ export default function HomePage() {
                     />
                     {/* Decorative circle */}
                     <div
+                        className="home-hero-glow"
                         style={{
                             position: 'absolute',
                             top: '50%',
@@ -212,11 +300,15 @@ export default function HomePage() {
                             zIndex: -1,
                         }}
                     />
+                    <div className="home-hero-badge">3D Sound Stage</div>
                 </div>
-            </section>
+            </ScrollReveal>
 
             {/* ========== BRAND PARTNERS ========== */}
-            <section
+            <ScrollReveal
+                as="section"
+                className="home-brand-strip"
+                delay={80}
                 style={{
                     borderTop: '1px solid #f0f0f0',
                     borderBottom: '1px solid #f0f0f0',
@@ -250,10 +342,13 @@ export default function HomePage() {
                         </span>
                     ))}
                 </div>
-            </section>
+            </ScrollReveal>
 
             {/* ========== WHY ARE WE BEST ========== */}
-            <section
+            <ScrollReveal
+                as="section"
+                className="home-split"
+                delay={120}
                 style={{
                     maxWidth: '1200px',
                     margin: '0 auto',
@@ -316,7 +411,7 @@ export default function HomePage() {
                 {/* Floating product images */}
                 <div style={{ position: 'relative', height: '400px' }}>
                     <img
-                        src="/images/headphone2.png"
+                        src={SHOWCASE_IMAGES.collageOne}
                         alt="Premium headphones"
                         style={{
                             position: 'absolute',
@@ -330,7 +425,7 @@ export default function HomePage() {
                         }}
                     />
                     <img
-                        src="/images/headphone4.png"
+                        src={SHOWCASE_IMAGES.collageTwo}
                         alt="Wireless earbuds"
                         style={{
                             position: 'absolute',
@@ -344,11 +439,12 @@ export default function HomePage() {
                         }}
                     />
                 </div>
-            </section>
+            </ScrollReveal>
 
             {/* ========== PROCESS STEPS ========== */}
-            <section style={{ backgroundColor: '#FAFAFA', padding: '80px 32px' }}>
+            <ScrollReveal as="section" className="home-process" delay={160} style={{ backgroundColor: '#FAFAFA', padding: '80px 32px' }}>
                 <div
+                    className="home-process-grid"
                     style={{
                         maxWidth: '1200px',
                         margin: '0 auto',
@@ -358,7 +454,7 @@ export default function HomePage() {
                     }}
                 >
                     {processSteps.map((step, i) => (
-                        <div key={i} style={{ textAlign: 'center' }}>
+                        <ScrollReveal key={i} delay={i * 80} className="home-process-card" style={{ textAlign: 'center' }}>
                             <div
                                 style={{
                                     width: '200px',
@@ -417,13 +513,13 @@ export default function HomePage() {
                             >
                                 Read More
                             </Link>
-                        </div>
+                        </ScrollReveal>
                     ))}
                 </div>
-            </section>
+            </ScrollReveal>
 
             {/* ========== OUR SERVICES ========== */}
-            <section style={{ maxWidth: '1200px', margin: '0 auto', padding: '80px 32px' }}>
+            <ScrollReveal as="section" className="home-services" delay={200} style={{ maxWidth: '1200px', margin: '0 auto', padding: '80px 32px' }}>
                 <h2
                     style={{
                         fontFamily: 'var(--font-heading)',
@@ -454,6 +550,7 @@ export default function HomePage() {
                     </Link>
                 </div>
                 <div
+                    className="home-services-grid"
                     style={{
                         display: 'grid',
                         gridTemplateColumns: 'repeat(4, 1fr)',
@@ -461,8 +558,10 @@ export default function HomePage() {
                     }}
                 >
                     {services.map((service, i) => (
-                        <div
+                        <ScrollReveal
                             key={i}
+                            delay={i * 80}
+                            className="home-service-card"
                             style={{
                                 padding: '28px 20px',
                                 border: '1px solid #f0f0f0',
@@ -479,7 +578,7 @@ export default function HomePage() {
                                 e.currentTarget.style.transform = 'none'
                             }}
                         >
-                            <div style={{ fontSize: '28px', marginBottom: '16px' }}>{service.icon}</div>
+                            <div style={{ fontSize: '18px', marginBottom: '16px', fontWeight: 700 }}>{['HQ', 'EXP', 'RET', 'WAR'][i] || service.icon}</div>
                             <h4
                                 style={{
                                     fontFamily: 'var(--font-family)',
@@ -502,13 +601,16 @@ export default function HomePage() {
                             >
                                 {service.desc}
                             </p>
-                        </div>
+                        </ScrollReveal>
                     ))}
                 </div>
-            </section>
+            </ScrollReveal>
 
             {/* ========== BEST EXPERIENCE (Stats) ========== */}
-            <section
+            <ScrollReveal
+                as="section"
+                className="home-split home-stats"
+                delay={220}
                 style={{
                     backgroundColor: '#FAFAFA',
                     padding: '80px 32px',
@@ -593,16 +695,16 @@ export default function HomePage() {
                         }}
                     >
                         <img
-                            src="/images/headphone5.png"
+                            src={SHOWCASE_IMAGES.stats}
                             alt="Audio experience"
                             style={{ width: '100%', height: '350px', objectFit: 'cover' }}
                         />
                     </div>
                 </div>
-            </section>
+            </ScrollReveal>
 
             {/* ========== DEVICE MOCKUP SHOWCASE ========== */}
-            <section style={{ maxWidth: '1200px', margin: '0 auto', padding: '80px 32px', textAlign: 'center' }}>
+            <ScrollReveal as="section" className="home-devices" delay={260} style={{ maxWidth: '1200px', margin: '0 auto', padding: '80px 32px', textAlign: 'center' }}>
                 <h2
                     style={{
                         fontFamily: 'var(--font-heading)',
@@ -631,6 +733,7 @@ export default function HomePage() {
 
                 {/* Device mockup grid */}
                 <div
+                    className="home-device-grid"
                     style={{
                         display: 'grid',
                         gridTemplateColumns: 'repeat(3, 1fr)',
@@ -639,12 +742,14 @@ export default function HomePage() {
                     }}
                 >
                     {[
-                        { src: '/images/headphone1.png', label: 'Desktop Experience' },
-                        { src: '/images/headphone3.png', label: 'Product Browsing' },
-                        { src: '/images/headphone5.png', label: 'Seamless Checkout' },
+                        { src: SHOWCASE_IMAGES.device[0], label: 'Desktop Experience' },
+                        { src: SHOWCASE_IMAGES.device[1], label: 'Product Browsing' },
+                        { src: SHOWCASE_IMAGES.device[2], label: 'Seamless Checkout' },
                     ].map((item, i) => (
-                        <div
+                        <ScrollReveal
                             key={i}
+                            delay={i * 90}
+                            className="home-device-card"
                             style={{
                                 backgroundColor: '#1a1a2e',
                                 borderRadius: '12px',
@@ -679,13 +784,13 @@ export default function HomePage() {
                                     {item.label}
                                 </span>
                             </div>
-                        </div>
+                        </ScrollReveal>
                     ))}
                 </div>
-            </section>
+            </ScrollReveal>
 
             {/* ========== PRODUCT GRID ========== */}
-            <section style={{ maxWidth: '1200px', margin: '0 auto', padding: '40px 32px 80px' }}>
+            <ScrollReveal as="section" className="home-products" delay={300} style={{ maxWidth: '1200px', margin: '0 auto', padding: '40px 32px 80px' }}>
                 <h2
                     style={{
                         fontFamily: 'var(--font-heading)',
@@ -697,9 +802,14 @@ export default function HomePage() {
                 >
                     Headphones For You!
                 </h2>
+                {addingProductId && (
+                    <p style={{ marginBottom: '18px', color: 'var(--color-primary)', fontWeight: 600 }}>
+                        Updating cart...
+                    </p>
+                )}
 
                 {loading ? (
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(250px, 1fr))', gap: '24px' }}>
+                    <div className="home-products-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(250px, 1fr))', gap: '24px' }}>
                         {[...Array(4)].map((_, i) => (
                             <div key={i} style={{ backgroundColor: '#f8f8f8', borderRadius: '12px', overflow: 'hidden' }}>
                                 <div style={{ aspectRatio: '1', backgroundColor: '#f0f0f0' }} />
@@ -711,7 +821,7 @@ export default function HomePage() {
                         ))}
                     </div>
                 ) : (
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(250px, 1fr))', gap: '24px' }}>
+                    <div className="home-products-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(250px, 1fr))', gap: '24px' }}>
                         {products.slice(0, 8).map(product => (
                             <ProductCard
                                 key={product.productId || product.id}
@@ -744,7 +854,7 @@ export default function HomePage() {
                         View All Products
                     </Link>
                 </div>
-            </section>
+            </ScrollReveal>
 
             <Footer />
         </div>

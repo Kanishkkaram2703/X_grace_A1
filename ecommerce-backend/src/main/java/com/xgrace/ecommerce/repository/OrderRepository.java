@@ -23,6 +23,11 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
     List<Order> findByUser_UserIdOrderByOrderDateDesc(Long userId);
 
     /**
+     * Find all orders across all users, ordered by newest first.
+     */
+    List<Order> findAllByOrderByOrderDateDesc();
+
+    /**
      * Find orders by status.
      */
     List<Order> findByOrderStatus(OrderStatus orderStatus);

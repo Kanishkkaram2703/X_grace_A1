@@ -84,13 +84,18 @@ export default function OrdersPage() {
     }
 
     const formatDate = (dateString) => {
-        return new Date(dateString).toLocaleDateString('en-US', {
+        return new Date(dateString).toLocaleDateString('en-IN', {
             year: 'numeric',
             month: 'long',
             day: 'numeric',
             hour: '2-digit',
             minute: '2-digit'
         })
+    }
+
+    const formatCurrency = (value) => {
+        const amount = Number(value || 0)
+        return `₹${amount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
     }
 
     if (loading) {
@@ -229,7 +234,7 @@ export default function OrdersPage() {
                                                     color: 'var(--color-text-dark)'
                                                 }}
                                             >
-                                                ${order.totalAmount?.toFixed(2)}
+                                                {formatCurrency(order.totalAmount)}
                                             </p>
                                             <p
                                                 className="text-sm"
@@ -270,14 +275,14 @@ export default function OrdersPage() {
                                                             className="text-sm"
                                                             style={{ color: 'var(--color-text-light)' }}
                                                         >
-                                                            Qty: {item.quantity} × ₹{item.price?.toLocaleString('en-IN')}
+                                                            Qty: {item.quantity} × {formatCurrency(item.price)}
                                                         </p>
                                                     </div>
                                                     <p
                                                         className="font-medium"
                                                         style={{ color: 'var(--color-text-dark)' }}
                                                     >
-                                                        ${item.itemTotal?.toFixed(2)}
+                                                        {formatCurrency(item.itemTotal)}
                                                     </p>
                                                 </div>
                                             ))}

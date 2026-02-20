@@ -4,6 +4,7 @@ import Card from '../components/Card'
 import Input from '../components/Input'
 import Button from '../components/Button'
 import Checkbox from '../components/Checkbox'
+import { saveAuth } from '../utils/auth'
 
 const API_BASE = 'http://localhost:8080/api'
 
@@ -42,8 +43,7 @@ export default function LoginPage() {
       const data = await response.json()
 
       if (data.success) {
-        localStorage.setItem('token', data.data.token)
-        localStorage.setItem('user', JSON.stringify(data.data.user))
+        saveAuth(data.data.token, data.data.user)
 
         if (data.data.user.role === 'ADMIN') {
           navigate('/admin')
@@ -53,7 +53,7 @@ export default function LoginPage() {
       } else {
         setError(data.message || 'Login failed')
       }
-    } catch (err) {
+    } catch {
       setError('Network error. Please check if the server is running.')
     } finally {
       setLoading(false)

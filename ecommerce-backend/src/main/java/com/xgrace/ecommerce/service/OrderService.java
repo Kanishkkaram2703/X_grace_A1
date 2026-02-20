@@ -11,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
@@ -42,6 +43,15 @@ public class OrderService {
     public List<OrderResponse> getUserOrders(Long userId) {
         List<Order> orders = orderRepository.findByUser_UserIdOrderByOrderDateDesc(Objects.requireNonNull(userId));
         return orders.stream()
+                .map(this::mapToResponse)
+                .collect(Collectors.toList());
+    }
+
+    /**
+     * Get all orders across all users (admin).
+     */
+    public List<OrderResponse> getAllOrders() {
+        return orderRepository.findAllByOrderByOrderDateDesc().stream()
                 .map(this::mapToResponse)
                 .collect(Collectors.toList());
     }
@@ -142,19 +152,66 @@ public class OrderService {
         if (order.getOrderStatus() != OrderStatus.PLACED) {
             throw new BadRequestException("Only pending orders can be cancelled");
         }
+        markOrderCancelled(order);
 
-        // Restore stock
-        for (OrderItem item : order.getOrderItems()) {
-            Product product = item.getProduct();
-            product.setStock(product.getStock() + item.getQuantity());
-            productRepository.save(product);
+        Order updatedOrder = Objects.requireNonNull(orderRepository.save(order));
+        return mapToResponse(updatedOrder);
+    }
+
+    /**
+     * Update status of any order (admin).
+     */
+    @Transactional
+    public OrderResponse updateOrderStatus(Long orderId, String statusValue) {
+        Order order = orderRepository.findById(Objects.requireNonNull(orderId))
+                .orElseThrow(() -> new ResourceNotFoundException("Order not found"));
+
+        if (statusValue == null || statusValue.isBlank()) {
+            throw new BadRequestException("Status is required");
+        }
+
+        OrderStatus targetStatus;
+        try {
+            targetStatus = OrderStatus.valueOf(statusValue.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException ex) {
+            throw new BadRequestException("Invalid status: " + statusValue);
+        }
+
+        OrderStatus currentStatus = order.getOrderStatus();
+        if (currentStatus == OrderStatus.CANCELLED && targetStatus != OrderStatus.CANCELLED) {
+            throw new BadRequestException("Cancelled orders cannot be reopened");
+        }
+        if (currentStatus == OrderStatus.DELIVERED && targetStatus != OrderStatus.DELIVERED) {
+            throw new BadRequestException("Delivered orders cannot be modified");
+        }
+
+        if (targetStatus == OrderStatus.CANCELLED) {
+            markOrderCancelled(order);
+        } else {
+            order.setOrderStatus(targetStatus);
+            if (targetStatus == OrderStatus.DELIVERED) {
+                order.setPaymentStatus(PaymentStatus.SUCCESS);
+            } else if (order.getPaymentStatus() != PaymentStatus.SUCCESS) {
+                order.setPaymentStatus(PaymentStatus.PENDING);
+            }
+        }
+
+        Order savedOrder = Objects.requireNonNull(orderRepository.save(order));
+        return mapToResponse(savedOrder);
+    }
+
+    private void markOrderCancelled(Order order) {
+        if (order.getOrderStatus() != OrderStatus.CANCELLED) {
+            // Restore stock only on first transition to CANCELLED.
+            for (OrderItem item : order.getOrderItems()) {
+                Product product = item.getProduct();
+                product.setStock(product.getStock() + item.getQuantity());
+                productRepository.save(product);
+            }
         }
 
         order.setOrderStatus(OrderStatus.CANCELLED);
         order.setPaymentStatus(PaymentStatus.FAILED);
-
-        Order updatedOrder = Objects.requireNonNull(orderRepository.save(order));
-        return mapToResponse(updatedOrder);
     }
 
     /**

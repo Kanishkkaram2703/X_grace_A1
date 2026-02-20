@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import PropTypes from 'prop-types'
+import { clearAuth, getCurrentUser, getToken } from '../utils/auth'
 
 const API_BASE = 'http://localhost:8080/api'
 
@@ -15,20 +16,12 @@ export default function Header({ showSearch = true }) {
     const [cartCount, setCartCount] = useState(0)
     const [showUserMenu, setShowUserMenu] = useState(false)
 
-
-    useEffect(() => {
-        const storedUser = localStorage.getItem('user')
-        if (storedUser) {
-            setUser(JSON.parse(storedUser))
-        }
-        fetchCartCount()
-    }, [])
-
-
-
     const fetchCartCount = async () => {
-        const token = localStorage.getItem('token')
-        if (!token) return
+        const token = getToken()
+        if (!token) {
+            setCartCount(0)
+            return
+        }
         try {
             const response = await fetch(`${API_BASE}/cart`, {
                 headers: { 'Authorization': `Bearer ${token}` }
@@ -39,14 +32,28 @@ export default function Header({ showSearch = true }) {
             }
         } catch (error) {
             console.error('Failed to fetch cart:', error)
+            setCartCount(0)
         }
     }
 
+    useEffect(() => {
+        const syncAuthAndCart = () => {
+            setUser(getCurrentUser())
+            fetchCartCount()
+        }
+
+        syncAuthAndCart()
+        window.addEventListener('storage', syncAuthAndCart)
+
+        return () => window.removeEventListener('storage', syncAuthAndCart)
+    }, [])
+
     const handleLogout = () => {
-        localStorage.removeItem('token')
-        localStorage.removeItem('user')
+        clearAuth()
         setUser(null)
-        navigate('/login')
+        setCartCount(0)
+        setShowUserMenu(false)
+        navigate('/logout')
     }
 
     const handleSearch = (e) => {
@@ -111,10 +118,6 @@ export default function Header({ showSearch = true }) {
         gap: 'var(--spacing-sm)',
         textDecoration: 'none',
         marginRight: 'var(--spacing-2xl)',
-    }
-
-    const logoIconStyle = {
-        color: 'var(--color-accent)',
     }
 
     const logoTextStyle = {
@@ -321,12 +324,17 @@ export default function Header({ showSearch = true }) {
                             )}
                         </div>
                     ) : (
-                        <Link to="/login" style={actionButtonStyle}>
-                            <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-                            </svg>
-                            <span>Account</span>
-                        </Link>
+                        <>
+                            <Link to="/login" style={actionButtonStyle}>
+                                <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                                </svg>
+                                <span>Login</span>
+                            </Link>
+                            <Link to="/register" style={{ ...actionButtonStyle, color: 'var(--color-primary)', fontWeight: 'var(--font-weight-semibold)' }}>
+                                <span>Register</span>
+                            </Link>
+                        </>
                     )}
 
                     {/* Cart */}

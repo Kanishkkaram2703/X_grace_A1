@@ -1,6 +1,7 @@
 import { Link, useNavigate } from 'react-router-dom'
 import { useEffect, useState } from 'react'
 import Header from '../components/Header'
+import { clearAuth } from '../utils/auth'
 
 const API_BASE = 'http://localhost:8080/api'
 
@@ -159,9 +160,8 @@ export default function DashboardPage() {
     }
 
     const handleLogout = () => {
-        localStorage.removeItem('token')
-        localStorage.removeItem('user')
-        navigate('/login')
+        clearAuth()
+        navigate('/logout')
     }
 
     const menuItems = [
